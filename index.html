@@ -1,676 +1,303 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Socrates QR Scanner</title>
-
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
-
 <style>
-:root {
-  --bg: #080d20;
-  --panel: rgba(255,255,255,.09);
-  --border: rgba(255,255,255,.14);
-  --text: #f7f8ff;
-  --muted: #aeb8d4;
-  --blue: #3987ff;
-  --purple: #8955ff;
-  --green: #21c98b;
-  --red: #ff5c75;
-}
-
-* { box-sizing: border-box; }
-
-body {
-  margin: 0;
-  min-height: 100vh;
-  padding: 22px;
-  color: var(--text);
-  font-family: Arial, sans-serif;
-  background:
-    radial-gradient(circle at top left, #202c65 0, transparent 40%),
-    radial-gradient(circle at bottom right, #32145e 0, transparent 40%),
-    var(--bg);
-}
-
-.container {
-  max-width: 650px;
-  margin: 25px auto;
-}
-
-.header {
-  text-align: center;
-  margin-bottom: 24px;
-}
-
-.logo {
-  width: 65px;
-  height: 65px;
-  display: grid;
-  place-items: center;
-  margin: auto auto 12px;
-  border-radius: 20px;
-  font-size: 30px;
-  font-weight: bold;
-  background: linear-gradient(135deg,var(--blue),var(--purple));
-  box-shadow: 0 8px 30px #3987ff55;
-}
-
-h1 {
-  font-size: 25px;
-  margin: 0 0 8px;
-  letter-spacing: 1px;
-}
-
-.subtitle {
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.panel {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  padding: 18px;
-  margin-bottom: 16px;
-  backdrop-filter: blur(16px);
-  box-shadow: 0 15px 40px #0003;
-}
-
-.label {
-  display: block;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: bold;
-  margin-bottom: 9px;
-  text-transform: uppercase;
-  letter-spacing: .8px;
-}
-
-select, input {
-  width: 100%;
-  padding: 14px;
-  color: white;
-  background: #101a38;
-  border: 1px solid var(--border);
-  border-radius: 11px;
-  outline: none;
-  font-size: 14px;
-}
-
-select option {
-  background: #101a38;
-}
-
-button {
-  border: 0;
-  border-radius: 11px;
-  padding: 13px 16px;
-  color: white;
-  font-weight: bold;
-  font-size: 13px;
-  cursor: pointer;
-  background: linear-gradient(120deg,var(--blue),var(--purple));
-  transition: .2s;
-}
-
-button:hover { filter: brightness(1.15); }
-button:disabled { opacity: .5; cursor: not-allowed; }
-
-.buttons {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-top: 12px;
-}
-
-.buttons button { flex: 1; }
-
-.secondary {
-  background: #263451;
-  border: 1px solid var(--border);
-}
-
-.stop {
-  background: linear-gradient(120deg,#d83c60,#a52655);
-}
-
-.video-wrap {
-  position: relative;
-  overflow: hidden;
-  width: 100%;
-  aspect-ratio: 4/3;
-  background: #030714;
-  border-radius: 15px;
-  border: 1px solid var(--border);
-}
-
-video {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.scan-frame {
-  position: absolute;
-  width: 62%;
-  height: 62%;
-  top: 19%;
-  left: 19%;
-  border: 3px solid #50a3ff;
-  border-radius: 18px;
-  box-shadow: 0 0 0 999px #0005;
-  pointer-events: none;
-}
-
-.status {
-  padding: 12px;
-  border-radius: 10px;
-  color: var(--muted);
-  background: #ffffff0a;
-  font-size: 13px;
-  margin-top: 13px;
-  text-align: center;
-}
-
-.result {
-  display: none;
-  border: 1px solid #21c98b66;
-  background: #21c98b12;
-  border-radius: 13px;
-  padding: 15px;
-  margin-top: 14px;
-}
-
-.result-value {
-  overflow-wrap: anywhere;
-  font-weight: bold;
-  margin: 10px 0;
-  font-size: 15px;
-}
-
-.small {
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.6;
-}
-
-.footer {
-  text-align: center;
-  color: var(--muted);
-  font-size: 11px;
-  padding: 15px;
-}
-
-.hidden-input {
-  position: fixed;
-  left: -10000px;
-  opacity: 0;
-}
-
-@media(max-width:480px) {
-  body { padding: 13px; }
-  .container { margin: 8px auto; }
-  h1 { font-size: 21px; }
-  .panel { padding: 14px; }
-}
+:root{--bg:#080d20;--panel:rgba(255,255,255,.09);--border:rgba(255,255,255,.14);--text:#f7f8ff;--muted:#aeb8d4;--blue:#3987ff;--purple:#8955ff;--green:#21c98b;--red:#ff5c75}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;padding:22px;color:var(--text);font-family:Arial,sans-serif;background:radial-gradient(circle at top left,#202c65 0,transparent 40%),radial-gradient(circle at bottom right,#32145e 0,transparent 40%),var(--bg)}
+.container{max-width:650px;margin:25px auto}
+.header{text-align:center;margin-bottom:24px}
+.logo{width:65px;height:65px;display:grid;place-items:center;margin:auto auto 12px;border-radius:20px;font-size:30px;font-weight:bold;background:linear-gradient(135deg,var(--blue),var(--purple));box-shadow:0 8px 30px #3987ff55}
+h1{font-size:25px;margin:0 0 8px;letter-spacing:1px}
+.subtitle{color:var(--muted);font-size:13px}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:20px;padding:18px;margin-bottom:16px;backdrop-filter:blur(16px);box-shadow:0 15px 40px #0003}
+.label{display:block;color:var(--muted);font-size:12px;font-weight:bold;margin-bottom:9px;text-transform:uppercase;letter-spacing:.8px}
+select,input{width:100%;padding:14px;color:white;background:#101a38;border:1px solid var(--border);border-radius:11px;outline:none;font-size:14px}
+select option{background:#101a38}
+button{border:0;border-radius:11px;padding:13px 16px;color:white;font-weight:bold;font-size:13px;cursor:pointer;background:linear-gradient(120deg,var(--blue),var(--purple));transition:.2s}
+button:hover{filter:brightness(1.15)}button:disabled{opacity:.5;cursor:not-allowed}
+.buttons{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}.buttons button{flex:1}
+.secondary{background:#263451;border:1px solid var(--border)}.stop{background:linear-gradient(120deg,#d83c60,#a52655)}
+.video-wrap{position:relative;overflow:hidden;width:100%;aspect-ratio:4/3;background:#030714;border-radius:15px;border:1px solid var(--border)}
+video{width:100%;height:100%;object-fit:cover}
+.scan-frame{position:absolute;width:62%;height:62%;top:19%;left:19%;border:3px solid #50a3ff;border-radius:18px;box-shadow:0 0 0 999px #0005;pointer-events:none}
+.status{padding:12px;border-radius:10px;color:var(--muted);background:#ffffff0a;font-size:13px;margin-top:13px;text-align:center;overflow-wrap:anywhere}
+.status.good{color:var(--green)}.status.error{color:var(--red)}
+.result{display:none;border:1px solid #21c98b66;background:#21c98b12;border-radius:13px;padding:15px;margin-top:14px}
+.result-value{overflow-wrap:anywhere;font-weight:bold;margin:10px 0;font-size:15px}
+.small{color:var(--muted);font-size:11px;line-height:1.6}
+.footer{text-align:center;color:var(--muted);font-size:11px;padding:15px}
+@media(max-width:480px){body{padding:13px}.container{margin:8px auto}h1{font-size:21px}.panel{padding:14px}}
 </style>
 </head>
-
 <body>
 <div class="container">
-
   <div class="header">
     <div class="logo">S</div>
     <h1>SOCRATES QR SCANNER</h1>
-    <div class="subtitle">SMART CAMERA & TICKET SCANNING SYSTEM</div>
+    <div class="subtitle">SMART CAMERA &amp; TICKET SCANNING SYSTEM</div>
   </div>
 
   <div class="panel">
-    <label class="label">Available cameras</label>
-    <select id="cameraSelect">
-      <option value="">Detecting cameras...</option>
-    </select>
-
+    <label class="label" for="cameraSelect">Available cameras</label>
+    <select id="cameraSelect"><option value="">Detecting cameras...</option></select>
     <div class="buttons">
-      <button id="refreshBtn" class="secondary">REFRESH CAMERAS</button>
-      <button id="switchBtn" class="secondary">SWITCH CAMERA</button>
+      <button id="refreshBtn" class="secondary" type="button">REFRESH CAMERAS</button>
+      <button id="switchBtn" class="secondary" type="button">SWITCH CAMERA</button>
     </div>
-
-    <div class="small" style="margin-top:10px">
-      Newly connected cameras are detected automatically when your browser
-      supports device monitoring. Camera access requires HTTPS and permission.
-    </div>
+    <div class="small" style="margin-top:10px">Newly connected cameras are detected automatically where supported. Camera access requires HTTPS and browser permission.</div>
   </div>
 
   <div class="panel">
     <label class="label">Live QR camera scanner</label>
-
-    <div class="video-wrap">
-      <video id="video" autoplay muted playsinline></video>
-      <div class="scan-frame"></div>
-    </div>
-
+    <div class="video-wrap"><video id="video" autoplay muted playsinline></video><div class="scan-frame"></div></div>
     <div class="buttons">
-      <button id="startBtn">START SCANNING</button>
-      <button id="stopBtn" class="stop" disabled>STOP CAMERA</button>
+      <button id="startBtn" type="button">START SCANNING</button>
+      <button id="stopBtn" class="stop" type="button" disabled>STOP CAMERA</button>
     </div>
-
-    <div id="status" class="status">
-      Select a camera and press START SCANNING.
-    </div>
-
+    <div id="status" class="status">Select a camera and press START SCANNING.</div>
     <canvas id="canvas" hidden></canvas>
   </div>
 
   <div class="panel">
-    <label class="label">USB / Bluetooth scanner or manual entry</label>
-    <input id="manualCode" placeholder="Scan or enter QR code here"
-           autocomplete="off">
-
+    <label class="label" for="manualCode">USB / Bluetooth scanner or manual entry</label>
+    <input id="manualCode" placeholder="Scan or enter QR code here" autocomplete="off">
     <div class="buttons">
-      <button id="submitBtn">SUBMIT CODE</button>
-      <button id="clearBtn" class="secondary">CLEAR</button>
+      <button id="submitBtn" type="button">SUBMIT CODE</button>
+      <button id="clearBtn" class="secondary" type="button">CLEAR</button>
     </div>
-
-    <div class="small" style="margin-top:10px">
-      Keyboard-mode USB and Bluetooth scanners can enter codes in this field.
-      Configure your scanner to send ENTER after scanning if supported.
-    </div>
+    <div class="small" style="margin-top:10px">Keyboard-mode USB and Bluetooth scanners can enter codes in this field. Configure the scanner to send ENTER after scanning if supported.</div>
   </div>
 
   <div class="panel">
     <label class="label">Scanned QR result</label>
-
     <div id="result" class="result">
-      <div style="color:var(--green);font-weight:bold">
-        QR CODE DETECTED
-      </div>
+      <div style="color:var(--green);font-weight:bold">QR CODE DETECTED</div>
       <div id="resultValue" class="result-value"></div>
-
       <div class="buttons">
-        <button id="sendBtn">SEND TO CONNECTED SYSTEM</button>
-        <button id="copyBtn" class="secondary">COPY CODE</button>
+        <button id="sendBtn" type="button">SEND TO CONNECTED SYSTEM</button>
+        <button id="copyBtn" class="secondary" type="button">COPY CODE</button>
       </div>
     </div>
-
-    <div id="emptyResult" class="small">
-      Your scanned QR code will appear here.
-    </div>
+    <div id="emptyResult" class="small">Your scanned QR code will appear here.</div>
   </div>
-
-  <div class="footer">
-    SOCRATES TECHNOLOGIES<br>
-    Quality companies make quality products.
-  </div>
+  <div class="footer">SOCRATES TECHNOLOGIES<br>Quality companies make quality products.</div>
 </div>
 
-<input id="keyboardCapture" class="hidden-input" autocomplete="off">
-
 <script>
-const video = document.getElementById("video");
-const canvas = document.getElementById("canvas");
-const ctx = canvas.getContext("2d", { willReadFrequently: true });
-const cameraSelect = document.getElementById("cameraSelect");
-const statusBox = document.getElementById("status");
-const manualCode = document.getElementById("manualCode");
-const keyboardCapture = document.getElementById("keyboardCapture");
+'use strict';
+const video=document.getElementById("video");
+const canvas=document.getElementById("canvas");
+const ctx=canvas.getContext("2d",{willReadFrequently:true});
+const cameraSelect=document.getElementById("cameraSelect");
+const statusBox=document.getElementById("status");
+const manualCode=document.getElementById("manualCode");
 
-let currentStream = null;
-let scanning = false;
-let animationFrame = null;
-let selectedCameraId = "";
-let lastScannedCode = "";
-let lastScanTime = 0;
-let devices = [];
-let deviceChangeTimer = null;
+let currentStream=null,scanning=false,animationFrame=null,selectedCameraId="";
+let lastScannedCode="",lastScanTime=0,devices=[],deviceChangeTimer=null,pollTimer=null;
+let keyboardBuffer="",keyboardTimer=null,returnUrl="",returnNonce="",returnOrigin="";
 
-const params = new URLSearchParams(location.search);
-const parentOrigin = params.get("parentOrigin");
+const params=new URLSearchParams(location.search);
+returnUrl=params.get("returnUrl")||"";
+returnNonce=params.get("returnNonce")||"";
 
-function setStatus(message) {
-  statusBox.textContent = message;
+function setStatus(message,type=""){statusBox.textContent=message;statusBox.className="status"+(type?" "+type:"");}
+
+function validateConnection(){
+  try{
+    const target=new URL(returnUrl);
+    const host=target.hostname;
+    if(target.protocol!=="https:" || !(host==="script.google.com" || host.endsWith(".googleusercontent.com"))){
+      throw new Error("Invalid return address. Reopen the scanner from Ticket Verification.");
+    }
+    if(!returnNonce || returnNonce.length<12) throw new Error("Secure return token missing. Reopen the scanner from Ticket Verification.");
+    if(!window.opener || window.opener.closed) throw new Error("Ticket Verification window is not available. Keep it open and reopen the scanner.");
+    returnOrigin=target.origin;
+    return true;
+  }catch(error){setStatus(error.message||"Cannot connect to Ticket Verification.","error");return false;}
 }
 
-async function detectCameras() {
-  try {
-    const previousValue = cameraSelect.value || selectedCameraId;
-
-    devices = await navigator.mediaDevices.enumerateDevices();
-    const cameras = devices.filter(d => d.kind === "videoinput");
-
-    cameraSelect.innerHTML = "";
-
-    if (!cameras.length) {
-      cameraSelect.innerHTML =
-        '<option value="">No cameras detected</option>';
-      selectedCameraId = "";
-      setStatus("No camera detected. Connect a camera or use a scanner.");
+async function detectCameras(quiet=false){
+  try{
+    if(!navigator.mediaDevices?.enumerateDevices) throw new Error("This browser cannot list cameras.");
+    const previous=cameraSelect.value||selectedCameraId;
+    devices=await navigator.mediaDevices.enumerateDevices();
+    const cameras=devices.filter(d=>d.kind==="videoinput");
+    cameraSelect.innerHTML="";
+    if(!cameras.length){
+      cameraSelect.add(new Option("No cameras detected",""));
+      selectedCameraId="";
+      if(!quiet)setStatus("No camera detected. Connect a camera or use a keyboard scanner.");
       return;
     }
-
-    cameras.forEach((camera, index) => {
-      const option = document.createElement("option");
-      option.value = camera.deviceId;
-      option.textContent = camera.label || `Camera ${index + 1}`;
-      cameraSelect.appendChild(option);
+    cameras.forEach((camera,index)=>{
+      const option=new Option(camera.label||`Camera ${index+1}`,camera.deviceId);
+      cameraSelect.add(option);
     });
-
-    const stillExists = cameras.some(c => c.deviceId === previousValue);
-
-    if (stillExists) {
-      cameraSelect.value = previousValue;
-    } else {
-      const rear = cameras.find(c =>
-        /back|rear|environment/i.test(c.label)
-      );
-      cameraSelect.value = rear?.deviceId || cameras[0].deviceId;
+    const existing=cameras.some(c=>c.deviceId===previous);
+    if(existing)cameraSelect.value=previous;
+    else{
+      const rear=cameras.find(c=>/back|rear|environment/i.test(c.label||""));
+      cameraSelect.value=(rear||cameras[0]).deviceId;
     }
-
-    selectedCameraId = cameraSelect.value;
-    setStatus(`${cameras.length} camera(s) detected.`);
-  } catch (error) {
-    setStatus("Unable to list cameras. Check browser permissions.");
-  }
+    selectedCameraId=cameraSelect.value;
+    if(!quiet)setStatus(`${cameras.length} camera(s) detected.`);
+  }catch(error){if(!quiet)setStatus("Unable to list cameras: "+error.message,"error");}
 }
 
-async function requestCameraPermission() {
-  if (!navigator.mediaDevices?.getUserMedia) {
-    throw new Error("This browser does not support camera access.");
-  }
-
-  const temporaryStream = await navigator.mediaDevices.getUserMedia({
-    video: true,
-    audio: false
-  });
-
-  temporaryStream.getTracks().forEach(track => track.stop());
+async function requestCameraPermission(){
+  if(!navigator.mediaDevices?.getUserMedia)throw new Error("This browser does not support camera access.");
+  const temporary=await navigator.mediaDevices.getUserMedia({video:true,audio:false});
+  temporary.getTracks().forEach(track=>track.stop());
 }
 
-async function startCamera() {
-  try {
-    if (location.protocol !== "https:" && location.hostname !== "localhost") {
-      throw new Error("Camera access requires a secure HTTPS website.");
-    }
+function stopCamera(){
+  scanning=false;
+  if(animationFrame){cancelAnimationFrame(animationFrame);animationFrame=null;}
+  if(currentStream){currentStream.getTracks().forEach(track=>track.stop());currentStream=null;}
+  video.srcObject=null;
+  document.getElementById("startBtn").disabled=false;
+  document.getElementById("stopBtn").disabled=true;
+}
 
+async function startCamera(){
+  try{
+    if(!validateConnection())return;
+    if(location.protocol!=="https:"&&location.hostname!=="localhost")throw new Error("Camera access requires HTTPS.");
     stopCamera();
-
     setStatus("Requesting camera permission...");
-
-    if (!navigator.mediaDevices?.getUserMedia) {
-      throw new Error("Camera access is not supported by this browser.");
-    }
-
-    if (!cameraSelect.value) {
-      await requestCameraPermission();
-      await detectCameras();
-    }
-
-    const cameraId = cameraSelect.value;
-
-    const constraints = cameraId
-      ? { video: { deviceId: { exact: cameraId } }, audio: false }
-      : { video: { facingMode: "environment" }, audio: false };
-
-    currentStream = await navigator.mediaDevices.getUserMedia(constraints);
-
-    video.srcObject = currentStream;
+    await requestCameraPermission();
+    await detectCameras(true);
+    const cameraId=cameraSelect.value;
+    if(!cameraId)throw new Error("No camera detected. Connect a camera or use a USB/Bluetooth scanner.");
+    currentStream=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:cameraId}},audio:false});
+    video.srcObject=currentStream;
     await video.play();
-
-    scanning = true;
-
-    document.getElementById("startBtn").disabled = true;
-    document.getElementById("stopBtn").disabled = false;
-
-    selectedCameraId = cameraId;
-    setStatus("Camera active. Point it at a QR code.");
-
+    scanning=true;
+    document.getElementById("startBtn").disabled=true;
+    document.getElementById("stopBtn").disabled=false;
+    selectedCameraId=cameraId;
+    setStatus("Camera active. Point it at a QR code.","good");
     scanFrame();
-    await detectCameras();
-
-  } catch (error) {
-    setStatus("Camera error: " + error.message);
-    stopCamera();
-  }
+    await detectCameras(true);
+  }catch(error){setStatus("Camera error: "+error.message,"error");stopCamera();}
 }
 
-function stopCamera() {
-  scanning = false;
-
-  if (animationFrame) {
-    cancelAnimationFrame(animationFrame);
-    animationFrame = null;
-  }
-
-  if (currentStream) {
-    currentStream.getTracks().forEach(track => track.stop());
-    currentStream = null;
-  }
-
-  video.srcObject = null;
-
-  document.getElementById("startBtn").disabled = false;
-  document.getElementById("stopBtn").disabled = true;
-}
-
-function scanFrame() {
-  if (!scanning || video.readyState !== video.HAVE_ENOUGH_DATA) {
-    animationFrame = requestAnimationFrame(scanFrame);
-    return;
-  }
-
-  if (video.videoWidth && video.videoHeight) {
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-
-    const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
-
-    if (window.jsQR) {
-      const code = jsQR(image.data, image.width, image.height, {
-        inversionAttempts: "attemptBoth"
-      });
-
-      if (code && code.data) {
-        const now = Date.now();
-
-        if (code.data !== lastScannedCode || now - lastScanTime > 2500) {
-          lastScannedCode = code.data;
-          lastScanTime = now;
-          showResult(code.data);
-          setStatus("QR code successfully detected.");
+function scanFrame(){
+  if(!scanning)return;
+  if(video.readyState===video.HAVE_ENOUGH_DATA&&video.videoWidth&&video.videoHeight){
+    canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+    ctx.drawImage(video,0,0,canvas.width,canvas.height);
+    const image=ctx.getImageData(0,0,canvas.width,canvas.height);
+    if(window.jsQR){
+      const code=jsQR(image.data,image.width,image.height,{inversionAttempts:"attemptBoth"});
+      if(code&&code.data){
+        const now=Date.now();
+        if(code.data!==lastScannedCode||now-lastScanTime>2500){
+          lastScannedCode=code.data;lastScanTime=now;
+          showResult(code.data);setStatus("QR code successfully detected.","good");
         }
       }
-    } else {
-      setStatus("QR scanning library failed to load. Check your internet.");
-    }
+    }else setStatus("QR scanning library failed to load. Check your internet connection.","error");
   }
-
-  animationFrame = requestAnimationFrame(scanFrame);
+  animationFrame=requestAnimationFrame(scanFrame);
 }
 
-function showResult(code) {
-  const value = String(code);
-
-  document.getElementById("result").style.display = "block";
-  document.getElementById("emptyResult").style.display = "none";
-  document.getElementById("resultValue").textContent = value;
-
-  manualCode.value = value;
+function showResult(code){
+  const value=String(code);
+  document.getElementById("result").style.display="block";
+  document.getElementById("emptyResult").style.display="none";
+  document.getElementById("resultValue").textContent=value;
+  manualCode.value=value;
+}
+function submitManualCode(){
+  const code=manualCode.value;
+  if(!code){setStatus("Please scan or enter a QR code first.","error");return;}
+  showResult(code);setStatus("Code received. Press SEND TO CONNECTED SYSTEM.","good");
+}
+function sendToConnectedSystem(){
+  const code=document.getElementById("resultValue").textContent;
+  if(!code){setStatus("No QR code is available.","error");return;}
+  if(!validateConnection())return;
+  try{
+    // This message shape matches the listener in the supplied Apps Script Index.html.
+    window.opener.postMessage({type:"SOCRATES_QR_SCAN",decodedText:code,nonce:returnNonce},returnOrigin);
+    setStatus("QR code sent to Ticket Verification. Return to the system tab.","good");
+  }catch(error){setStatus("Could not send the QR code. Reopen the scanner from Ticket Verification.","error");}
+}
+async function switchCamera(){
+  const cameras=devices.filter(d=>d.kind==="videoinput");
+  if(cameras.length<2){setStatus("Only one camera is currently detected.");return;}
+  const index=cameras.findIndex(c=>c.deviceId===cameraSelect.value);
+  const next=cameras[(index+1)%cameras.length];
+  cameraSelect.value=next.deviceId;selectedCameraId=next.deviceId;
+  if(scanning)await startCamera();
+  else setStatus("Selected camera: "+(next.label||"Camera"));
+}
+function monitorDevices(){
+  if(navigator.mediaDevices?.addEventListener){
+    navigator.mediaDevices.addEventListener("devicechange",async()=>{
+      clearTimeout(deviceChangeTimer);
+      deviceChangeTimer=setTimeout(async()=>{
+        const old=selectedCameraId;
+        await detectCameras(true);
+        if(scanning&&old&&!devices.some(d=>d.kind==="videoinput"&&d.deviceId===old)){
+          stopCamera();setStatus("Active camera disconnected. Select another camera.","error");
+        }else setStatus(devices.filter(d=>d.kind==="videoinput").length+" camera(s) detected.","good");
+      },400);
+    });
+  }
+  // Fallback polling catches devices on browsers that do not reliably fire devicechange.
+  pollTimer=setInterval(async()=>{
+    if(document.hidden)return;
+    const before=devices.filter(d=>d.kind==="videoinput").map(d=>d.deviceId).sort().join("|");
+    await detectCameras(true);
+    const after=devices.filter(d=>d.kind==="videoinput").map(d=>d.deviceId).sort().join("|");
+    if(before!==after)setStatus("Camera list updated. "+devices.filter(d=>d.kind==="videoinput").length+" camera(s) detected.","good");
+  },5000);
 }
 
-function submitManualCode() {
-  const code = manualCode.value.trim();
-
-  if (!code) {
-    setStatus("Please scan or enter a QR code first.");
+// Keyboard-wedge USB/Bluetooth scanners: click the manual field for the most reliable input.
+// Global capture supports scanners that type while the page itself has focus.
+document.addEventListener("keydown",event=>{
+  const active=document.activeElement;
+  if(active===manualCode||active===cameraSelect||active?.tagName==="TEXTAREA"||event.ctrlKey||event.altKey||event.metaKey)return;
+  if(event.key==="Enter"){
+    if(keyboardBuffer){showResult(keyboardBuffer);setStatus("External scanner code received. Press SEND TO CONNECTED SYSTEM.","good");keyboardBuffer="";clearTimeout(keyboardTimer);}
     return;
   }
-
-  showResult(code);
-  setStatus("Code received.");
-}
-
-function sendToConnectedSystem() {
-  const code = document.getElementById("resultValue").textContent;
-
-  if (!code) {
-    setStatus("No QR code is available.");
-    return;
-  }
-
-  if (!window.opener || window.opener.closed) {
-    setStatus("No connected parent system. Copy the code or open this scanner from your system.");
-    return;
-  }
-
-  if (!parentOrigin) {
-    setStatus("The calling system did not provide a return address. Copy the code instead.");
-    return;
-  }
-
-  let target;
-
-  try {
-    target = new URL(parentOrigin);
-  } catch {
-    setStatus("The return address is invalid.");
-    return;
-  }
-
-  if (target.protocol !== "https:") {
-    setStatus("The return address must use HTTPS.");
-    return;
-  }
-
-  window.opener.postMessage({
-    type: "SOCRATES_QR_RESULT",
-    qrCode: code
-  }, target.origin);
-
-  setStatus("QR code sent to the connected system.");
-}
-
-async function switchCamera() {
-  if (devices.filter(d => d.kind === "videoinput").length < 2) {
-    setStatus("Only one camera is currently detected.");
-    return;
-  }
-
-  const cameras = devices.filter(d => d.kind === "videoinput");
-  const currentIndex = cameras.findIndex(c => c.deviceId === cameraSelect.value);
-  const next = cameras[(currentIndex + 1) % cameras.length];
-
-  cameraSelect.value = next.deviceId;
-  selectedCameraId = next.deviceId;
-
-  if (scanning) {
-    await startCamera();
-  } else {
-    setStatus("Selected camera: " + (next.label || "Camera"));
-  }
-}
-
-// Automatically check when a camera is connected or removed.
-if (navigator.mediaDevices) {
-  navigator.mediaDevices.addEventListener("devicechange", () => {
-    clearTimeout(deviceChangeTimer);
-
-    deviceChangeTimer = setTimeout(async () => {
-      const oldCamera = selectedCameraId;
-      await detectCameras();
-
-      if (scanning && oldCamera && !devices.some(
-        d => d.kind === "videoinput" && d.deviceId === oldCamera
-      )) {
-        stopCamera();
-        setStatus("The active camera was disconnected. Select another camera.");
-      }
-    }, 500);
-  });
-}
-
-// Camera selection
-cameraSelect.addEventListener("change", async () => {
-  selectedCameraId = cameraSelect.value;
-
-  if (scanning) {
-    await startCamera();
-  }
-});
-
-// Keyboard-mode USB/Bluetooth scanner support.
-// Keep a dedicated input focused while not typing in another field.
-let keyboardBuffer = "";
-let keyboardTimer = null;
-
-document.addEventListener("keydown", event => {
-  if (event.ctrlKey || event.altKey || event.metaKey) return;
-
-  const active = document.activeElement;
-  const typingInField =
-    active === manualCode ||
-    active === cameraSelect ||
-    active?.tagName === "TEXTAREA";
-
-  if (typingInField) return;
-
-  if (event.key === "Enter") {
-    if (keyboardBuffer.trim()) {
-      showResult(keyboardBuffer.trim());
-      setStatus("External scanner code received.");
-      keyboardBuffer = "";
-    }
-    return;
-  }
-
-  if (event.key.length === 1) {
-    keyboardBuffer += event.key;
-
+  if(event.key.length===1){
+    keyboardBuffer+=event.key;
     clearTimeout(keyboardTimer);
-    keyboardTimer = setTimeout(() => {
-      keyboardBuffer = "";
-    }, 1200);
+    keyboardTimer=setTimeout(()=>keyboardBuffer="",1200);
   }
 });
 
-document.getElementById("startBtn").addEventListener("click", startCamera);
-document.getElementById("stopBtn").addEventListener("click", stopCamera);
-document.getElementById("refreshBtn").addEventListener("click", detectCameras);
-document.getElementById("switchBtn").addEventListener("click", switchCamera);
-document.getElementById("submitBtn").addEventListener("click", submitManualCode);
-
-document.getElementById("clearBtn").addEventListener("click", () => {
-  manualCode.value = "";
-  document.getElementById("result").style.display = "none";
-  document.getElementById("emptyResult").style.display = "block";
-  setStatus("Ready for another scan.");
+cameraSelect.addEventListener("change",async()=>{selectedCameraId=cameraSelect.value;if(scanning)await startCamera();});
+document.getElementById("startBtn").addEventListener("click",startCamera);
+document.getElementById("stopBtn").addEventListener("click",stopCamera);
+document.getElementById("refreshBtn").addEventListener("click",()=>detectCameras(false));
+document.getElementById("switchBtn").addEventListener("click",switchCamera);
+document.getElementById("submitBtn").addEventListener("click",submitManualCode);
+document.getElementById("sendBtn").addEventListener("click",sendToConnectedSystem);
+document.getElementById("clearBtn").addEventListener("click",()=>{
+  manualCode.value="";document.getElementById("result").style.display="none";
+  document.getElementById("emptyResult").style.display="block";setStatus("Ready for another scan.");
 });
-
-document.getElementById("sendBtn").addEventListener("click", sendToConnectedSystem);
-
-document.getElementById("copyBtn").addEventListener("click", async () => {
-  const code = document.getElementById("resultValue").textContent;
-
-  try {
-    await navigator.clipboard.writeText(code);
-    setStatus("QR code copied.");
-  } catch {
-    setStatus("Copy failed. Select and copy the code manually.");
-  }
+document.getElementById("copyBtn").addEventListener("click",async()=>{
+  const code=document.getElementById("resultValue").textContent;
+  try{await navigator.clipboard.writeText(code);setStatus("QR code copied.","good");}
+  catch(error){setStatus("Copy failed. Select and copy the code manually.","error");}
 });
-
-manualCode.addEventListener("keydown", event => {
-  if (event.key === "Enter") submitManualCode();
-});
-
-window.addEventListener("beforeunload", stopCamera);
-
-// Initial camera listing.
-detectCameras();
+manualCode.addEventListener("keydown",event=>{if(event.key==="Enter")submitManualCode();});
+window.addEventListener("beforeunload",()=>{stopCamera();if(pollTimer)clearInterval(pollTimer);});
+validateConnection();
+detectCameras(true);
+monitorDevices();
 </script>
 </body>
 </html>
