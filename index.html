@@ -70,7 +70,7 @@ video{width:100%;height:100%;object-fit:cover}
       <button id="submitBtn" type="button">SUBMIT CODE</button>
       <button id="clearBtn" class="secondary" type="button">CLEAR</button>
     </div>
-    <div class="small" style="margin-top:10px">Keyboard-mode USB and Bluetooth scanners can enter codes in this field. Configure the scanner to send ENTER after scanning if supported.</div>
+    <div class="small" style="margin-top:10px">Keyboard-mode USB and Bluetooth scanners can enter codes here. Press ENTER after scanning if your scanner supports it. Codes are sent automatically.</div>
   </div>
 
   <div class="panel">
@@ -78,10 +78,7 @@ video{width:100%;height:100%;object-fit:cover}
     <div id="result" class="result">
       <div style="color:var(--green);font-weight:bold">QR CODE DETECTED</div>
       <div id="resultValue" class="result-value"></div>
-      <div class="buttons">
-        <button id="sendBtn" type="button">SEND TO CONNECTED SYSTEM</button>
-        <button id="copyBtn" class="secondary" type="button">COPY CODE</button>
-      </div>
+      <div class="small">This code is automatically forwarded to the connected Ticket Verification system.</div>
     </div>
     <div id="emptyResult" class="small">Your scanned QR code will appear here.</div>
   </div>
@@ -90,6 +87,7 @@ video{width:100%;height:100%;object-fit:cover}
 
 <script>
 'use strict';
+
 const video=document.getElementById("video");
 const canvas=document.getElementById("canvas");
 const ctx=canvas.getContext("2d",{willReadFrequently:true});
@@ -98,14 +96,18 @@ const statusBox=document.getElementById("status");
 const manualCode=document.getElementById("manualCode");
 
 let currentStream=null,scanning=false,animationFrame=null,selectedCameraId="";
-let lastScannedCode="",lastScanTime=0,devices=[],deviceChangeTimer=null,pollTimer=null;
+let lastScannedCode="",lastSeenAt=0,devices=[],deviceChangeTimer=null,pollTimer=null;
 let keyboardBuffer="",keyboardTimer=null,returnUrl="",returnNonce="",returnOrigin="";
+let sending=false;
 
 const params=new URLSearchParams(location.search);
 returnUrl=params.get("returnUrl")||"";
 returnNonce=params.get("returnNonce")||"";
 
-function setStatus(message,type=""){statusBox.textContent=message;statusBox.className="status"+(type?" "+type:"");}
+function setStatus(message,type=""){
+  statusBox.textContent=message;
+  statusBox.className="status"+(type?" "+type:"");
+}
 
 function validateConnection(){
   try{
@@ -118,7 +120,10 @@ function validateConnection(){
     if(!window.opener || window.opener.closed) throw new Error("Ticket Verification window is not available. Keep it open and reopen the scanner.");
     returnOrigin=target.origin;
     return true;
-  }catch(error){setStatus(error.message||"Cannot connect to Ticket Verification.","error");return false;}
+  }catch(error){
+    setStatus(error.message||"Cannot connect to Ticket Verification.","error");
+    return false;
+  }
 }
 
 async function detectCameras(quiet=false){
@@ -146,7 +151,9 @@ async function detectCameras(quiet=false){
     }
     selectedCameraId=cameraSelect.value;
     if(!quiet)setStatus(`${cameras.length} camera(s) detected.`);
-  }catch(error){if(!quiet)setStatus("Unable to list cameras: "+error.message,"error");}
+  }catch(error){
+    if(!quiet)setStatus("Unable to list cameras: "+error.message,"error");
+  }
 }
 
 async function requestCameraPermission(){
@@ -181,28 +188,40 @@ async function startCamera(){
     document.getElementById("startBtn").disabled=true;
     document.getElementById("stopBtn").disabled=false;
     selectedCameraId=cameraId;
-    setStatus("Camera active. Point it at a QR code.","good");
+    setStatus("Camera active. Point it at a QR code. Scans are sent automatically.","good");
     scanFrame();
     await detectCameras(true);
-  }catch(error){setStatus("Camera error: "+error.message,"error");stopCamera();}
+  }catch(error){
+    setStatus("Camera error: "+error.message,"error");
+    stopCamera();
+  }
 }
 
+/* A QR is forwarded once while it remains in view.
+   It becomes eligible again after it has left the camera view briefly. */
 function scanFrame(){
   if(!scanning)return;
   if(video.readyState===video.HAVE_ENOUGH_DATA&&video.videoWidth&&video.videoHeight){
-    canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+    canvas.width=video.videoWidth;
+    canvas.height=video.videoHeight;
     ctx.drawImage(video,0,0,canvas.width,canvas.height);
     const image=ctx.getImageData(0,0,canvas.width,canvas.height);
     if(window.jsQR){
       const code=jsQR(image.data,image.width,image.height,{inversionAttempts:"attemptBoth"});
+      const now=Date.now();
       if(code&&code.data){
-        const now=Date.now();
-        if(code.data!==lastScannedCode||now-lastScanTime>2500){
-          lastScannedCode=code.data;lastScanTime=now;
-          showResult(code.data);setStatus("QR code successfully detected.","good");
+        lastSeenAt=now;
+        if(code.data!==lastScannedCode){
+          lastScannedCode=code.data;
+          showResult(code.data);
+          sendToConnectedSystem(code.data);
         }
+      }else if(lastScannedCode && now-lastSeenAt>1400){
+        lastScannedCode="";
       }
-    }else setStatus("QR scanning library failed to load. Check your internet connection.","error");
+    }else{
+      setStatus("QR scanning library failed to load. Check your internet connection.","error");
+    }
   }
   animationFrame=requestAnimationFrame(scanFrame);
 }
@@ -214,30 +233,48 @@ function showResult(code){
   document.getElementById("resultValue").textContent=value;
   manualCode.value=value;
 }
-function submitManualCode(){
-  const code=manualCode.value;
-  if(!code){setStatus("Please scan or enter a QR code first.","error");return;}
-  showResult(code);setStatus("Code received. Press SEND TO CONNECTED SYSTEM.","good");
-}
-function sendToConnectedSystem(){
-  const code=document.getElementById("resultValue").textContent;
-  if(!code){setStatus("No QR code is available.","error");return;}
-  if(!validateConnection())return;
+
+function sendToConnectedSystem(code){
+  const value=String(code||"").trim();
+  if(!value){setStatus("No QR code is available.","error");return false;}
+  if(sending)return false;
+  if(!validateConnection())return false;
   try{
-    // This message shape matches the listener in the supplied Apps Script Index.html.
-    window.opener.postMessage({type:"SOCRATES_QR_SCAN",decodedText:code,nonce:returnNonce},returnOrigin);
-    setStatus("QR code sent to Ticket Verification. Return to the system tab.","good");
-  }catch(error){setStatus("Could not send the QR code. Reopen the scanner from Ticket Verification.","error");}
+    sending=true;
+    window.opener.postMessage(
+      {type:"SOCRATES_QR_SCAN",decodedText:value,nonce:returnNonce},
+      returnOrigin
+    );
+    setStatus("QR code automatically sent to Ticket Verification.","good");
+    return true;
+  }catch(error){
+    setStatus("Could not send the QR code. Reopen the scanner from Ticket Verification.","error");
+    return false;
+  }finally{
+    sending=false;
+  }
 }
+
+function submitManualCode(){
+  const code=manualCode.value.trim();
+  if(!code){setStatus("Please scan or enter a QR code first.","error");return;}
+  showResult(code);
+  lastScannedCode=code;
+  lastSeenAt=Date.now();
+  sendToConnectedSystem(code);
+}
+
 async function switchCamera(){
   const cameras=devices.filter(d=>d.kind==="videoinput");
   if(cameras.length<2){setStatus("Only one camera is currently detected.");return;}
   const index=cameras.findIndex(c=>c.deviceId===cameraSelect.value);
   const next=cameras[(index+1)%cameras.length];
-  cameraSelect.value=next.deviceId;selectedCameraId=next.deviceId;
+  cameraSelect.value=next.deviceId;
+  selectedCameraId=next.deviceId;
   if(scanning)await startCamera();
   else setStatus("Selected camera: "+(next.label||"Camera"));
 }
+
 function monitorDevices(){
   if(navigator.mediaDevices?.addEventListener){
     navigator.mediaDevices.addEventListener("devicechange",async()=>{
@@ -246,12 +283,14 @@ function monitorDevices(){
         const old=selectedCameraId;
         await detectCameras(true);
         if(scanning&&old&&!devices.some(d=>d.kind==="videoinput"&&d.deviceId===old)){
-          stopCamera();setStatus("Active camera disconnected. Select another camera.","error");
-        }else setStatus(devices.filter(d=>d.kind==="videoinput").length+" camera(s) detected.","good");
+          stopCamera();
+          setStatus("Active camera disconnected. Select another camera.","error");
+        }else{
+          setStatus(devices.filter(d=>d.kind==="videoinput").length+" camera(s) detected.","good");
+        }
       },400);
     });
   }
-  // Fallback polling catches devices on browsers that do not reliably fire devicechange.
   pollTimer=setInterval(async()=>{
     if(document.hidden)return;
     const before=devices.filter(d=>d.kind==="videoinput").map(d=>d.deviceId).sort().join("|");
@@ -261,13 +300,21 @@ function monitorDevices(){
   },5000);
 }
 
-// Keyboard-wedge USB/Bluetooth scanners: click the manual field for the most reliable input.
-// Global capture supports scanners that type while the page itself has focus.
+/* Keyboard-wedge USB/Bluetooth scanners can type into the focused field.
+   ENTER submits and forwards the code automatically. */
 document.addEventListener("keydown",event=>{
   const active=document.activeElement;
   if(active===manualCode||active===cameraSelect||active?.tagName==="TEXTAREA"||event.ctrlKey||event.altKey||event.metaKey)return;
   if(event.key==="Enter"){
-    if(keyboardBuffer){showResult(keyboardBuffer);setStatus("External scanner code received. Press SEND TO CONNECTED SYSTEM.","good");keyboardBuffer="";clearTimeout(keyboardTimer);}
+    if(keyboardBuffer){
+      const code=keyboardBuffer.trim();
+      keyboardBuffer="";
+      clearTimeout(keyboardTimer);
+      showResult(code);
+      lastScannedCode=code;
+      lastSeenAt=Date.now();
+      sendToConnectedSystem(code);
+    }
     return;
   }
   if(event.key.length===1){
@@ -277,24 +324,33 @@ document.addEventListener("keydown",event=>{
   }
 });
 
-cameraSelect.addEventListener("change",async()=>{selectedCameraId=cameraSelect.value;if(scanning)await startCamera();});
+cameraSelect.addEventListener("change",async()=>{
+  selectedCameraId=cameraSelect.value;
+  if(scanning)await startCamera();
+});
 document.getElementById("startBtn").addEventListener("click",startCamera);
 document.getElementById("stopBtn").addEventListener("click",stopCamera);
 document.getElementById("refreshBtn").addEventListener("click",()=>detectCameras(false));
 document.getElementById("switchBtn").addEventListener("click",switchCamera);
 document.getElementById("submitBtn").addEventListener("click",submitManualCode);
-document.getElementById("sendBtn").addEventListener("click",sendToConnectedSystem);
 document.getElementById("clearBtn").addEventListener("click",()=>{
-  manualCode.value="";document.getElementById("result").style.display="none";
-  document.getElementById("emptyResult").style.display="block";setStatus("Ready for another scan.");
+  manualCode.value="";
+  document.getElementById("result").style.display="none";
+  document.getElementById("emptyResult").style.display="block";
+  lastScannedCode="";
+  lastSeenAt=0;
+  setStatus("Ready for another scan.");
 });
-document.getElementById("copyBtn").addEventListener("click",async()=>{
-  const code=document.getElementById("resultValue").textContent;
-  try{await navigator.clipboard.writeText(code);setStatus("QR code copied.","good");}
-  catch(error){setStatus("Copy failed. Select and copy the code manually.","error");}
+manualCode.addEventListener("keydown",event=>{
+  if(event.key==="Enter"){
+    event.preventDefault();
+    submitManualCode();
+  }
 });
-manualCode.addEventListener("keydown",event=>{if(event.key==="Enter")submitManualCode();});
-window.addEventListener("beforeunload",()=>{stopCamera();if(pollTimer)clearInterval(pollTimer);});
+window.addEventListener("beforeunload",()=>{
+  stopCamera();
+  if(pollTimer)clearInterval(pollTimer);
+});
 validateConnection();
 detectCameras(true);
 monitorDevices();
