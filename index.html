@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Socrates QR Scanner</title>
+<title>Socrates Multi-Format Code Scanner</title>
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <style>
 :root{--bg:#080d20;--panel:rgba(255,255,255,.09);--border:rgba(255,255,255,.14);--text:#f7f8ff;--muted:#aeb8d4;--blue:#3987ff;--purple:#8955ff;--green:#21c98b;--red:#ff5c75}
@@ -24,7 +25,7 @@ button:hover{filter:brightness(1.15)}button:disabled{opacity:.5;cursor:not-allow
 .secondary{background:#263451;border:1px solid var(--border)}.stop{background:linear-gradient(120deg,#d83c60,#a52655)}
 .video-wrap{position:relative;overflow:hidden;width:100%;aspect-ratio:4/3;background:#030714;border-radius:15px;border:1px solid var(--border)}
 video{width:100%;height:100%;object-fit:cover}
-.scan-frame{position:absolute;width:62%;height:62%;top:19%;left:19%;border:3px solid #50a3ff;border-radius:18px;box-shadow:0 0 0 999px #0005;pointer-events:none}
+.scan-frame{position:absolute;width:90%;height:90%;top:5%;left:5%;border:3px solid #50a3ff;border-radius:18px;box-shadow:0 0 0 999px #0005;pointer-events:none}
 .status{padding:12px;border-radius:10px;color:var(--muted);background:#ffffff0a;font-size:13px;margin-top:13px;text-align:center;overflow-wrap:anywhere}
 .status.good{color:var(--green)}.status.error{color:var(--red)}
 .result{display:none;border:1px solid #21c98b66;background:#21c98b12;border-radius:13px;padding:15px;margin-top:14px}
@@ -38,7 +39,7 @@ video{width:100%;height:100%;object-fit:cover}
 <div class="container">
   <div class="header">
     <div class="logo">S</div>
-    <h1>SOCRATES QR SCANNER</h1>
+    <h1>SOCRATES CODE SCANNER</h1>
     <div class="subtitle">SMART CAMERA &amp; TICKET SCANNING SYSTEM</div>
   </div>
 
@@ -53,7 +54,7 @@ video{width:100%;height:100%;object-fit:cover}
   </div>
 
   <div class="panel">
-    <label class="label">Live QR camera scanner</label>
+    <label class="label">Live multi-format camera scanner</label>
     <div class="video-wrap"><video id="video" autoplay muted playsinline></video><div class="scan-frame"></div></div>
     <div class="buttons">
       <button id="startBtn" type="button">START SCANNING</button>
@@ -65,7 +66,7 @@ video{width:100%;height:100%;object-fit:cover}
 
   <div class="panel">
     <label class="label" for="manualCode">USB / Bluetooth scanner or manual entry</label>
-    <input id="manualCode" placeholder="Scan or enter QR code here" autocomplete="off">
+    <input id="manualCode" placeholder="Scan or enter a code here" autocomplete="off">
     <div class="buttons">
       <button id="submitBtn" type="button">SUBMIT CODE</button>
       <button id="clearBtn" class="secondary" type="button">CLEAR</button>
@@ -74,13 +75,13 @@ video{width:100%;height:100%;object-fit:cover}
   </div>
 
   <div class="panel">
-    <label class="label">Scanned QR result</label>
+    <label class="label">Scanned code result</label>
     <div id="result" class="result">
-      <div style="color:var(--green);font-weight:bold">QR CODE DETECTED</div>
+      <div style="color:var(--green);font-weight:bold">CODE DETECTED</div>
       <div id="resultValue" class="result-value"></div>
       <div class="small">This code is automatically forwarded to the connected Ticket Verification system.</div>
     </div>
-    <div id="emptyResult" class="small">Your scanned QR code will appear here.</div>
+    <div id="emptyResult" class="small">Your scanned barcode or QR code will appear here.</div>
   </div>
   <div class="footer">SOCRATES TECHNOLOGIES<br>Quality companies make quality products.</div>
 </div>
@@ -99,6 +100,32 @@ let currentStream=null,scanning=false,animationFrame=null,selectedCameraId="";
 let lastScannedCode="",lastSeenAt=0,devices=[],deviceChangeTimer=null,pollTimer=null;
 let keyboardBuffer="",keyboardTimer=null,returnUrl="",returnNonce="",returnOrigin="";
 let sending=false;
+let zxingReader=null;
+let lastDecodeAttempt=0;
+const DECODE_INTERVAL_MS=110;
+
+function createMultiFormatReader(){
+  if(!window.ZXing || !ZXing.MultiFormatReader) return null;
+  try{
+    const reader=new ZXing.MultiFormatReader();
+    const hints=new Map();
+    hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[
+      ZXing.BarcodeFormat.QR_CODE, ZXing.BarcodeFormat.CODE_128,
+      ZXing.BarcodeFormat.CODE_39, ZXing.BarcodeFormat.CODE_93,
+      ZXing.BarcodeFormat.CODABAR, ZXing.BarcodeFormat.EAN_13,
+      ZXing.BarcodeFormat.EAN_8, ZXing.BarcodeFormat.UPC_A,
+      ZXing.BarcodeFormat.UPC_E, ZXing.BarcodeFormat.ITF,
+      ZXing.BarcodeFormat.PDF_417, ZXing.BarcodeFormat.DATA_MATRIX,
+      ZXing.BarcodeFormat.AZTEC, ZXing.BarcodeFormat.MAXICODE,
+      ZXing.BarcodeFormat.RSS_14, ZXing.BarcodeFormat.RSS_EXPANDED
+    ].filter(value=>value!==undefined));
+    reader.setHints(hints);
+    return reader;
+  }catch(error){
+    console.warn("Multi-format decoder could not initialise:",error);
+    return null;
+  }
+}
 
 const params=new URLSearchParams(location.search);
 returnUrl=params.get("returnUrl")||"";
@@ -188,7 +215,7 @@ async function startCamera(){
     document.getElementById("startBtn").disabled=true;
     document.getElementById("stopBtn").disabled=false;
     selectedCameraId=cameraId;
-    setStatus("Camera active. Point it at a QR code. Scans are sent automatically.","good");
+    setStatus("Camera active. Point it at a supported barcode or QR code. Scans are sent automatically.","good");
     scanFrame();
     await detectCameras(true);
   }catch(error){
@@ -197,30 +224,53 @@ async function startCamera(){
   }
 }
 
-/* A QR is forwarded once while it remains in view.
-   It becomes eligible again after it has left the camera view briefly. */
+/* Decode the complete camera image, not only the visible guide.
+   A short interval keeps CPU use reasonable on slower devices. */
 function scanFrame(){
   if(!scanning)return;
-  if(video.readyState===video.HAVE_ENOUGH_DATA&&video.videoWidth&&video.videoHeight){
-    canvas.width=video.videoWidth;
-    canvas.height=video.videoHeight;
-    ctx.drawImage(video,0,0,canvas.width,canvas.height);
-    const image=ctx.getImageData(0,0,canvas.width,canvas.height);
-    if(window.jsQR){
-      const code=jsQR(image.data,image.width,image.height,{inversionAttempts:"attemptBoth"});
-      const now=Date.now();
-      if(code&&code.data){
-        lastSeenAt=now;
-        if(code.data!==lastScannedCode){
-          lastScannedCode=code.data;
-          showResult(code.data);
-          sendToConnectedSystem(code.data);
-        }
-      }else if(lastScannedCode && now-lastSeenAt>1400){
-        lastScannedCode="";
+  const now=Date.now();
+  if(now-lastDecodeAttempt>=DECODE_INTERVAL_MS &&
+     video.readyState===video.HAVE_ENOUGH_DATA&&video.videoWidth&&video.videoHeight){
+    lastDecodeAttempt=now;
+    const scale=Math.min(1,1600/video.videoWidth,1200/video.videoHeight);
+    const width=Math.max(1,Math.round(video.videoWidth*scale));
+    const height=Math.max(1,Math.round(video.videoHeight*scale));
+    canvas.width=width;
+    canvas.height=height;
+    ctx.drawImage(video,0,0,width,height);
+    let decodedText="";
+
+    if(zxingReader){
+      try{
+        const image=ctx.getImageData(0,0,width,height);
+        const source=new ZXing.RGBLuminanceSource(image.data,width,height);
+        const bitmap=new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(source));
+        const result=zxingReader.decode(bitmap);
+        if(result)decodedText=result.getText()||"";
+      }catch(error){
+        // No readable code in this frame is expected during normal scanning.
+      }finally{
+        try{zxingReader.reset();}catch(error){}
       }
-    }else{
-      setStatus("QR scanning library failed to load. Check your internet connection.","error");
+    }
+
+    if(!decodedText && window.jsQR){
+      try{
+        const image=ctx.getImageData(0,0,width,height);
+        const qr=jsQR(image.data,width,height,{inversionAttempts:"attemptBoth"});
+        if(qr&&qr.data)decodedText=qr.data;
+      }catch(error){}
+    }
+
+    if(decodedText){
+      lastSeenAt=now;
+      if(decodedText!==lastScannedCode){
+        lastScannedCode=decodedText;
+        showResult(decodedText);
+        sendToConnectedSystem(decodedText);
+      }
+    }else if(lastScannedCode && now-lastSeenAt>1400){
+      lastScannedCode="";
     }
   }
   animationFrame=requestAnimationFrame(scanFrame);
@@ -236,7 +286,7 @@ function showResult(code){
 
 function sendToConnectedSystem(code){
   const value=String(code||"").trim();
-  if(!value){setStatus("No QR code is available.","error");return false;}
+  if(!value){setStatus("No code is available.","error");return false;}
   if(sending)return false;
   if(!validateConnection())return false;
   try{
@@ -245,7 +295,7 @@ function sendToConnectedSystem(code){
       {type:"SOCRATES_QR_SCAN",decodedText:value,nonce:returnNonce},
       returnOrigin
     );
-    setStatus("QR code automatically sent to Ticket Verification.","good");
+    setStatus("Code automatically sent to Ticket Verification.","good");
     return true;
   }catch(error){
     setStatus("Could not send the QR code. Reopen the scanner from Ticket Verification.","error");
@@ -257,7 +307,7 @@ function sendToConnectedSystem(code){
 
 function submitManualCode(){
   const code=manualCode.value.trim();
-  if(!code){setStatus("Please scan or enter a QR code first.","error");return;}
+  if(!code){setStatus("Please scan or enter a code first.","error");return;}
   showResult(code);
   lastScannedCode=code;
   lastSeenAt=Date.now();
@@ -351,6 +401,10 @@ window.addEventListener("beforeunload",()=>{
   stopCamera();
   if(pollTimer)clearInterval(pollTimer);
 });
+zxingReader=createMultiFormatReader();
+if(!zxingReader && !window.jsQR){
+  setStatus("Scanner libraries could not load. Check your internet connection.","error");
+}
 validateConnection();
 detectCameras(true);
 monitorDevices();
